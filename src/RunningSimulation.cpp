@@ -3,6 +3,8 @@
 #include "gaden/datatypes/GasTypes.hpp"
 #include "gaden/internal/MathUtils.hpp"
 #include "gaden/internal/Serialization.hpp"
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <gaden/internal/GPUAcceleration.hpp>
 #include <gaden/internal/Profiling.hpp>
@@ -118,7 +120,22 @@ namespace gaden
     void RunningSimulation::AddFilaments()
     {
         ZoneScoped;
-        float numFilaments_iteration = parameters.numFilaments_sec * parameters.deltaTime;
+        float releaseRate = parameters.numFilaments_sec;
+
+        // Periodic (pulsed) release: emit only during the "on" phase of each
+        // period, and scale the instantaneous rate by the inverse duty cycle so
+        // the mean number of filaments per second still matches numFilaments_sec.
+        if (parameters.releaseFrequency > 0)
+        {
+            const float period = 1.f / parameters.releaseFrequency;
+            const float pulseWidth = std::clamp(parameters.pulseWidth, 0.f, period);
+            if (pulseWidth <= 0 || std::fmod(currentTime, period) >= pulseWidth)
+                return;
+
+            releaseRate *= period / pulseWidth;
+        }
+
+        float numFilaments_iteration = releaseRate * parameters.deltaTime;
 
         releaseAccumulator += numFilaments_iteration;
 
@@ -477,6 +494,8 @@ namespace gaden
             FromYAML<float>     (yaml, "filamentGrowthGamma",       filamentGrowthGamma);
             FromYAML<float>     (yaml, "filamentNoise_std",         filamentNoise_std);
             FromYAML<float>     (yaml, "numFilaments_sec",          numFilaments_sec);
+            FromYAML<float>     (yaml, "releaseFrequency",          releaseFrequency);
+            FromYAML<float>     (yaml, "pulseWidth",                pulseWidth);
             FromYAML<size_t>    (yaml, "expectedNumIterations",     expectedNumIterations);
             FromYAML<bool>      (yaml, "saveResults",               saveResults);
             FromYAML<float>     (yaml, "saveDeltaTime",             saveDeltaTime);
@@ -511,6 +530,8 @@ namespace gaden
             emitter << YAML::Key << "filamentGrowthGamma"       << YAML::Value << filamentGrowthGamma;
             emitter << YAML::Key << "filamentNoise_std"         << YAML::Value << filamentNoise_std;
             emitter << YAML::Key << "numFilaments_sec"          << YAML::Value << numFilaments_sec;
+            emitter << YAML::Key << "releaseFrequency"          << YAML::Value << releaseFrequency;
+            emitter << YAML::Key << "pulseWidth"                << YAML::Value << pulseWidth;
             emitter << YAML::Key << "expectedNumIterations"     << YAML::Value << expectedNumIterations;
             emitter << YAML::Key << "saveResults"               << YAML::Value << saveResults;
             emitter << YAML::Key << "saveDeltaTime"             << YAML::Value << saveDeltaTime;

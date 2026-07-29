@@ -21,6 +21,8 @@ namespace gaden
             float filamentGrowthGamma = 10.0;     //[cm²/s] Growth ratio of the filament_std
             float filamentNoise_std = 0.02;       // STD to add some "variablity" to the filament location
             float numFilaments_sec = 10;          // How many filaments to release per second
+            float releaseFrequency = 0;           //[Hz] Periodic (pulsed) release. 0 = continuous release, i.e. the default behaviour
+            float pulseWidth = 0.5;               //[s] Duration of the "on" phase of each release period. Ignored when releaseFrequency is 0
             size_t expectedNumIterations = 600;   // To give initial size to filament vector. If you run the simulator longer than this, there will be a reallocation -- so, bad for performance :_(
 
             std::optional<LoopConfig> windLoop; // if this is not null, the simulation advances the wind sequence as time passes
