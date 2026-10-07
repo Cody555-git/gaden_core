@@ -36,6 +36,11 @@ namespace gaden
 
             void ReadFromYAML(std::filesystem::path const& path);
             bool WriteToYAML(std::filesystem::path const& path);
+
+            // Filament-noise realization. Absent = the historical unseeded engines (every thread at mt19937's default
+            // state). Set = each OpenMP thread reseeds its engines and noise table from seed + 1000003 * thread index,
+            // so a realization is reproducible for a fixed thread count only.
+            std::optional<int64_t> randomSeed;
         };
 
     public:

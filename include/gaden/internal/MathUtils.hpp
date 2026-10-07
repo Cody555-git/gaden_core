@@ -25,19 +25,35 @@ namespace gaden
         return val >= min && val < max;
     }
 
+    // Per-thread engines, default-constructed exactly as before so unseeded runs are unchanged.
+    inline std::mt19937& GaussianEngine()
+    {
+        static thread_local std::mt19937 engine;
+        return engine;
+    }
+
+    inline std::mt19937& UniformEngine()
+    {
+        static thread_local std::mt19937 engine;
+        return engine;
+    }
+
+    inline std::normal_distribution<>& GaussianDistribution()
+    {
+        static thread_local std::normal_distribution<> dist{0, 1};
+        return dist;
+    }
+
     // thread-safe
     inline float GaussianRandom(float mean, float stdDev)
     {
-        static thread_local std::mt19937 engine;
-        static thread_local std::normal_distribution<> dist{0, 1};
-        return mean + dist(engine) * stdDev;
+        return mean + GaussianDistribution()(GaussianEngine()) * stdDev;
     }
 
     inline float uniformRandom(float min, float max)
     {
-        static thread_local std::mt19937 engine;
         static thread_local std::uniform_real_distribution<float> distribution{0.0, 1.0};
-        return min + distribution(engine) * (max - min);
+        return min + distribution(UniformEngine()) * (max - min);
     }
 
     inline bool Approx(float x, float y, float epsilon = 1e-5)
@@ -53,9 +69,16 @@ namespace gaden
     public:
         PrecalculatedGaussian()
         {
-            m_index = uniformRandom(0, Size);
-            for (size_t i = 0; i < Size; i++)
-                m_precalculatedTable[i] = GaussianRandom(0, 1);
+            Fill();
+        }
+
+        // Reseed this thread's engines and redraw the table, as a fresh thread would with that seed.
+        void Reseed(uint64_t seed)
+        {
+            GaussianEngine().seed(static_cast<std::mt19937::result_type>(seed));
+            UniformEngine().seed(static_cast<std::mt19937::result_type>(seed ^ 0x9E3779B97F4A7C15ull));
+            GaussianDistribution().reset(); // drop the cached second normal value from the old stream
+            Fill();
         }
 
         float nextValue(float mean, float stdev)
@@ -65,6 +88,13 @@ namespace gaden
         }
 
     private:
+        void Fill()
+        {
+            m_index = uniformRandom(0, Size);
+            for (size_t i = 0; i < Size; i++)
+                m_precalculatedTable[i] = GaussianRandom(0, 1);
+        }
+
         uint16_t m_index;
         std::array<float, Size> m_precalculatedTable;
     };

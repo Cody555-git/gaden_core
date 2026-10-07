@@ -10,6 +10,7 @@
 #include <gaden/internal/Profiling.hpp>
 #include <gaden/internal/compression.hpp>
 #include <yaml-cpp/yaml.h>
+#include <omp.h>
 
 namespace gaden
 {
@@ -164,6 +165,18 @@ namespace gaden
         ZoneScoped;
         isActive.resize(activeFilaments->size());
         std::fill(isActive.begin(), isActive.end(), true);
+
+        if (parameters.randomSeed)
+        {
+            // Reseed every OpenMP worker once, before its first noise draw. Unset = the historical unseeded engines.
+            static thread_local bool reseeded = false;
+#pragma omp parallel
+            if (!reseeded)
+            {
+                gaussian.Reseed(static_cast<uint64_t>(*parameters.randomSeed) + 1000003ull * omp_get_thread_num());
+                reseeded = true;
+            }
+        }
 
 #pragma omp parallel for
         for (size_t i = 0; i < activeFilaments->size(); i++)
@@ -501,6 +514,9 @@ namespace gaden
             FromYAML<float>     (yaml, "saveDeltaTime",             saveDeltaTime);
             FromYAML<bool>      (yaml, "preCalculateConcentrations",preCalculateConcentrations);
             // clang-format on
+            int64_t seed;
+            if (FromYAML<int64_t>(yaml, "randomSeed", seed))
+                randomSeed = seed;
 
             if (YAML::Node wind_yaml = yaml["windLooping"])
                 windLoop = ParseLoopYAML(wind_yaml);
@@ -537,6 +553,8 @@ namespace gaden
             emitter << YAML::Key << "saveDeltaTime"             << YAML::Value << saveDeltaTime;
             emitter << YAML::Key << "preCalculateConcentrations"<< YAML::Value << preCalculateConcentrations;
             // clang-format on
+            if (randomSeed)
+                emitter << YAML::Key << "randomSeed" << YAML::Value << *randomSeed;
 
             if (windLoop)
             {
