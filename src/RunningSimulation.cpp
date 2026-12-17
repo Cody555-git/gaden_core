@@ -287,7 +287,26 @@ namespace gaden
             {
                 Vector3i previousCell = config->environment.coordsToIndices(previous);
                 Vector3i currentCell = config->environment.coordsToIndices(filament.position);
-                Vector3 normal = previousCell - currentCell;
+                Vector3i delta = previousCell - currentCell;
+
+                // 2026-12-07 (osl fix): keep only the axes whose single-axis neighbour is actually blocked.
+                // The cell difference alone is diagonal when the step also crosses a boundary into a free cell,
+                // and removing that diagonal component pushed filaments pressed against a wall back into their
+                // cell, trapping them where a jet hits a surface. Fall back to the full difference at true corners.
+                Vector3 normal(0, 0, 0);
+                for (int k = 0; k < 3; k++)
+                {
+                    if (delta[k] == 0)
+                        continue;
+                    Vector3i probe = previousCell;
+                    probe[k] -= delta[k];
+                    Environment::CellState probeState = config->environment.at(probe);
+                    if (probeState == Environment::CellState::Obstacle || probeState == Environment::CellState::OutOfBounds)
+                        normal[k] = delta[k];
+                }
+                if (normal == Vector3(0, 0, 0))
+                    normal = delta;
+                normal = vmath::normalized(normal); // vmath::project assumes nothing about |b| but scales by |b|, so pass a unit vector
 
                 filament.position = previous;
 
