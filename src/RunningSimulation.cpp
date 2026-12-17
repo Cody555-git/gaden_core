@@ -223,8 +223,11 @@ namespace gaden
             // Approximation from "Terminal Velocity of a Bubble Rise in a Liquid Column", World Academy of Science, Engineering and Technology 28 2007
             constexpr float ro_air = 1.205; //[kg/m³] density of air
             constexpr float mu = 19 * 1e-6; //[kg/s·m] dynamic viscosity of air
-            float terminal_buoyancy_velocity = (g * (1 - SpecificGravity.at(gasIndex)) * ro_air * ConcentrationAtCenter(filament) * 1e-6) / (18 * mu);
-            newPosition.z += terminal_buoyancy_velocity * parameters.deltaTime;
+            if (parameters.buoyancy)
+            {
+                float terminal_buoyancy_velocity = (g * (1 - SpecificGravity.at(gasIndex)) * ro_air * ConcentrationAtCenter(filament) * 1e-6) / (18 * mu);
+                newPosition.z += terminal_buoyancy_velocity * parameters.deltaTime;
+            }
 
             // 3. Add some variability (stochastic process)
             //------------------------------------
@@ -528,6 +531,7 @@ namespace gaden
             FromYAML<float>     (yaml, "numFilaments_sec",          numFilaments_sec);
             FromYAML<float>     (yaml, "releaseFrequency",          releaseFrequency);
             FromYAML<float>     (yaml, "pulseWidth",                pulseWidth);
+            FromYAML<bool>      (yaml, "buoyancy",                  buoyancy);
             FromYAML<size_t>    (yaml, "expectedNumIterations",     expectedNumIterations);
             FromYAML<bool>      (yaml, "saveResults",               saveResults);
             FromYAML<float>     (yaml, "saveDeltaTime",             saveDeltaTime);
@@ -567,6 +571,7 @@ namespace gaden
             emitter << YAML::Key << "numFilaments_sec"          << YAML::Value << numFilaments_sec;
             emitter << YAML::Key << "releaseFrequency"          << YAML::Value << releaseFrequency;
             emitter << YAML::Key << "pulseWidth"                << YAML::Value << pulseWidth;
+            emitter << YAML::Key << "buoyancy"                  << YAML::Value << buoyancy;
             emitter << YAML::Key << "expectedNumIterations"     << YAML::Value << expectedNumIterations;
             emitter << YAML::Key << "saveResults"               << YAML::Value << saveResults;
             emitter << YAML::Key << "saveDeltaTime"             << YAML::Value << saveDeltaTime;
